@@ -1,0 +1,114 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -72,17 +72,13 @@
+     "Code/Components/Player/PlayerInput.cpp"
+     "Code/Components/Player/PlayerMovement.cpp"
+     "Code/Components/Player/PlayerCamera.cpp"
+-	"Code/Components/Player/PlayerCameraAvoidance.h"
+-	"Code/Components/Player/PlayerCameraAvoidance.cpp"
+ 	"Code/Components/Player/PlayerCollisionQueries.h"
+ 	"Code/Components/Player/PlayerCollisionQueries.cpp"
+     "Code/Components/Player/PlayerDebug.cpp"
+-    "Code/Components/Player/PlayerDebugWebUI.cpp"
+ 	"Code/Components/Player/PlayerTuning.h"
+     "Code/Components/Player/PlayerTuning.cpp"
+ 	# Code Modification - Camera Spline: Build the self-contained rail, endpoint triggers, and virtual follow-point camera blend into the project Game.dll.
+ 	"Code/Components/CameraSpline/CameraSplineTypes.h"
+-	"Code/Components/CameraSpline/CameraSplineEditorApi.h"
+ 	"Code/Components/CameraSpline/CameraSplineComponent.h"
+ 	"Code/Components/CameraSpline/CameraSplineComponent.cpp"
+ 	# End of Code Modification - Camera Spline
+@@ -189,9 +185,7 @@
+         "Code/Components/Player/PlayerInput.cpp"
+         "Code/Components/Player/PlayerMovement.cpp"
+         "Code/Components/Player/PlayerCamera.cpp"
+-		"Code/Components/Player/PlayerCameraAvoidance.cpp"
+         "Code/Components/Player/PlayerDebug.cpp"
+-        "Code/Components/Player/PlayerDebugWebUI.cpp"
+         "Code/Components/Player/PlayerTuning.cpp"
+ 		"Code/Components/CameraSpline/CameraSplineComponent.cpp"
+ 		"Code/Debug/ProximityTriggerDebug.cpp"
+--- a/Code/CMakeLists.txt
++++ b/Code/CMakeLists.txt
+@@ -31,12 +31,9 @@
+ 		"Components/Player/PlayerInput.cpp"
+ 		"Components/Player/PlayerMovement.cpp"
+ 		"Components/Player/PlayerCamera.cpp"
+-		"Components/Player/PlayerCameraAvoidance.h"
+-		"Components/Player/PlayerCameraAvoidance.cpp"
+ 		"Components/Player/PlayerCollisionQueries.h"
+ 		"Components/Player/PlayerCollisionQueries.cpp"
+ 		"Components/Player/PlayerDebug.cpp"
+-		"Components/Player/PlayerDebugWebUI.cpp"
+ 		"Components/Player/PlayerTuning.h"
+ 		"Components/Player/PlayerTuning.cpp"
+ )
+@@ -45,7 +42,6 @@
+ add_sources("CameraSpline"
+ 	SOURCE_GROUP "Components\\CameraSpline"
+ 		"Components/CameraSpline/CameraSplineTypes.h"
+-		"Components/CameraSpline/CameraSplineEditorApi.h"
+ 		"Components/CameraSpline/CameraSplineComponent.h"
+ 		"Components/CameraSpline/CameraSplineComponent.cpp"
+ )
+--- a/Code/SaveGame/ManualSaveGameComponent.cpp
++++ b/Code/SaveGame/ManualSaveGameComponent.cpp
+@@ -230,22 +230,15 @@
+ 	// End of Code Modification - Checkpoint Persistence
+ 
+ 	XmlNodeRef camera = gEnv->pSystem->CreateXmlNode("Camera");
+-	camera->setAttr("mode", static_cast<int>(player->m_cameraMode)); camera->setAttr("firstPerson", player->m_bFirstPerson);
++	// Code Modification - Manual Camera Save Compatibility: Keep the legacy schema readable and persist the manual rig settings.
++	camera->setAttr("mode", 0);
++	camera->setAttr("firstPerson", player->m_bFirstPerson);
+ 	camera->setAttr("yaw", player->m_cameraYaw); camera->setAttr("pitch", player->m_cameraPitch); camera->setAttr("bodyYaw", player->m_bodyYaw);
+ 	camera->setAttr("distance", player->m_cameraDistance); camera->setAttr("height", player->m_cameraHeight);
+-	camera->setAttr("verticalSpeed", player->m_cameraVerticalSpeed); camera->setAttr("followSmoothness", player->m_followDirectionSmoothness);
+-	camera->setAttr("raycastFollowMul", player->m_lateralRaycastFollowAcceleration);
++	camera->setAttr("verticalSpeed", player->m_cameraVerticalSpeed);
+ 	camera->setAttr("positionFollowSmoothness", player->m_cameraPositionFollowSmoothness);
+-	camera->setAttr("playerSideMove", player->m_playerRaycastSideMove); camera->setAttr("terrainHeightMove", player->m_terrainCameraHeightMove);
+-	camera->setAttr("terrainPitchStrength", player->m_terrainPitchRotationStrength); camera->setAttr("playerRayRange", player->m_playerRaycastRange);
+-	camera->setAttr("cameraRayRange", player->m_cameraRaycastRange); camera->setAttr("horizontalFov", player->m_cameraRaycastHorizontalFov);
+-	camera->setAttr("verticalFov", player->m_cameraRaycastVerticalFov); camera->setAttr("horizontalStrength", player->m_horizontalRaycastRotationStrength);
+-	camera->setAttr("horizontalResponse", player->m_horizontalRaycastRotationResponse); camera->setAttr("horizontalSmoothness", player->m_horizontalRaycastRotationSmoothness);
+-	camera->setAttr("verticalStrength", player->m_verticalRaycastRotationStrength); camera->setAttr("verticalSmoothness", player->m_verticalRaycastRotationSmoothness);
+-	camera->setAttr("positionBlend", player->m_cameraRaycastPositionBlend); camera->setAttr("endpointSide", player->m_cameraEndpointSideMove);
+-	camera->setAttr("endpointHeight", player->m_cameraEndpointHeightMove); camera->setAttr("endpointSmoothness", player->m_cameraEndpointPositionSmoothness);
+-	camera->setAttr("samples", player->m_raycastsPerSensor); camera->setAttr("sampleRate", player->m_raycastUpdateRate);
+-	camera->setAttr("playerCone", player->m_playerRaycastConeAngle); camera->setAttr("turnSpeed", player->m_characterTurnSpeed);
++	camera->setAttr("turnSpeed", player->m_characterTurnSpeed);
++	// End of Code Modification - Manual Camera Save Compatibility
+ 	root->addChild(camera);
+ 
+ 	if (CGourdComponent* gourd = m_pEntity->GetComponent<CGourdComponent>())
+@@ -415,23 +408,14 @@
+ 
+ 	if (XmlNodeRef camera = FindChild(root, "Camera"))
+ 	{
+-		int mode = 0; camera->getAttr("mode", mode); player->m_cameraMode = static_cast<CPlayerComponent::ECameraMode>(CLAMP(mode, 0, 1));
++		// Code Modification - Manual Camera Save Compatibility: Restore the saved pose through manual orbit for either legacy mode value.
+ 		camera->getAttr("firstPerson", player->m_bFirstPerson); camera->getAttr("yaw", player->m_cameraYaw); camera->getAttr("pitch", player->m_cameraPitch);
+ 		camera->getAttr("bodyYaw", player->m_bodyYaw); camera->getAttr("distance", player->m_cameraDistance); camera->getAttr("height", player->m_cameraHeight);
+-		camera->getAttr("verticalSpeed", player->m_cameraVerticalSpeed); camera->getAttr("followSmoothness", player->m_followDirectionSmoothness);
+-		camera->getAttr("raycastFollowMul", player->m_lateralRaycastFollowAcceleration); camera->getAttr("positionFollowSmoothness", player->m_cameraPositionFollowSmoothness);
+-		camera->getAttr("playerSideMove", player->m_playerRaycastSideMove); camera->getAttr("terrainHeightMove", player->m_terrainCameraHeightMove);
+-		camera->getAttr("terrainPitchStrength", player->m_terrainPitchRotationStrength); camera->getAttr("playerRayRange", player->m_playerRaycastRange);
+-		camera->getAttr("cameraRayRange", player->m_cameraRaycastRange); camera->getAttr("horizontalFov", player->m_cameraRaycastHorizontalFov);
+-		camera->getAttr("verticalFov", player->m_cameraRaycastVerticalFov); camera->getAttr("horizontalStrength", player->m_horizontalRaycastRotationStrength);
+-		camera->getAttr("horizontalResponse", player->m_horizontalRaycastRotationResponse); camera->getAttr("horizontalSmoothness", player->m_horizontalRaycastRotationSmoothness);
+-		camera->getAttr("verticalStrength", player->m_verticalRaycastRotationStrength); camera->getAttr("verticalSmoothness", player->m_verticalRaycastRotationSmoothness);
+-		camera->getAttr("positionBlend", player->m_cameraRaycastPositionBlend); camera->getAttr("endpointSide", player->m_cameraEndpointSideMove);
+-		camera->getAttr("endpointHeight", player->m_cameraEndpointHeightMove); camera->getAttr("endpointSmoothness", player->m_cameraEndpointPositionSmoothness);
+-		camera->getAttr("samples", player->m_raycastsPerSensor); camera->getAttr("sampleRate", player->m_raycastUpdateRate);
+-		camera->getAttr("playerCone", player->m_playerRaycastConeAngle); camera->getAttr("turnSpeed", player->m_characterTurnSpeed);
+-		player->m_lateralRaycastFollowAcceleration = CLAMP(player->m_lateralRaycastFollowAcceleration, 1.0f, 4.0f);
+-		player->m_cameraAvoidance.Reset(); player->m_bCameraInitialized = false; player->ClearLockTarget();
++		camera->getAttr("verticalSpeed", player->m_cameraVerticalSpeed);
++		camera->getAttr("positionFollowSmoothness", player->m_cameraPositionFollowSmoothness);
++		camera->getAttr("turnSpeed", player->m_characterTurnSpeed);
++		// End of Code Modification - Manual Camera Save Compatibility
++		player->m_bCameraInitialized = false; player->ClearLockTarget();
+ 	}
+ 
+ 	if (CYuiSkillTreeComponent* skills = m_pEntity->GetComponent<CYuiSkillTreeComponent>())
